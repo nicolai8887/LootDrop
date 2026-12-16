@@ -1,8 +1,8 @@
 name: Angebote aktualisieren
 on:
   schedule:
-    - cron: "15 18 * * *"   # täglich 18:15 UTC
-  workflow_dispatch:         # Knopf zum manuellen Starten
+    - cron: "15 18 * * *"
+  workflow_dispatch:
   push:
     branches: [main]
 permissions:
@@ -10,16 +10,20 @@ permissions:
   pages: write
   id-token: write
 jobs:
-  seite:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 build.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+  veroeffentlichen:
+    needs: bauen
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 build.py
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
