@@ -77,10 +77,17 @@ def details(spiele):
         time.sleep(1.6)
 
 
+def bild(g):
+    """Grosses Steam-Bild, sonst das kleine aus der Datenquelle."""
+    if g.get("appid"):
+        return f"https://cdn.akamai.steamstatic.com/steam/apps/{g['appid']}/header.jpg"
+    return html.escape(g.get("bild") or "")
+
+
 def karte(g):
     e = lambda k: html.escape(str(g.get(k) or ""))
     return f"""<article data-laden="{e('laden')}">
-<img src="{e('bild')}" alt="" loading="lazy">
+<img src="{bild(g)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{e('bild')}'">
 <div><h2>{e('titel')}</h2>
 <p class="info">{e('laden')}<br>{e('genre')}</p>
 <p>{e('text')}</p>
@@ -91,24 +98,32 @@ def karte(g):
 
 SEITE = """<!doctype html><html lang="de"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lohnt sich heute</title>
+<title>LootDrop</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef0f7,#171a2b);--flaeche:light-dark(#fff,#22263d);
---text:light-dark(#171a2b,#eef0f7);--akzent:light-dark(#4b32c3,#b3a4ff);--rabatt:#ffd23f}
-body{margin:0 auto;max-width:860px;padding:24px 16px;background:var(--bg);color:var(--text);
-font:16px/1.5 "Trebuchet MS",sans-serif}
-h1{font-size:2.6rem;line-height:1.1;margin:0}h2{font-size:1.2rem;margin:0}
+:root{color-scheme:light dark;--bg:light-dark(#edeef8,#15132b);--flaeche:light-dark(#fff,#211e40);
+--text:light-dark(#15132b,#f1f0fb);--akzent:light-dark(#5232d6,#a995ff);--gold:#ffc928}
+body{margin:0 auto;max-width:1100px;padding:24px 16px;background:var(--bg);color:var(--text);
+font:16px/1.5 "Nunito","Trebuchet MS",sans-serif}
+h1{display:flex;align-items:center;gap:14px;font:3rem/1 "Lilita One",Impact,sans-serif;margin:0}
+h1 i{width:40px;height:34px;border-radius:6px;transform:rotate(-10deg);
+background:linear-gradient(#15132b 0 0) center/100% 5px no-repeat var(--gold)}
+h2{font-size:1.15rem;line-height:1.3;margin:0}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
-input,button{font:inherit;padding:8px 12px;border:2px solid var(--akzent);border-radius:6px;background:var(--flaeche);color:var(--text)}
+input,button{font:inherit;padding:8px 14px;border:2px solid var(--akzent);border-radius:99px;background:var(--flaeche);color:var(--text)}
 button[aria-pressed=true]{background:var(--akzent);color:var(--bg)}
-article{display:grid;grid-template-columns:120px 1fr auto;gap:16px;background:var(--flaeche);padding:16px;margin-bottom:10px;border-radius:8px}
-article[hidden]{display:none}img{width:100%;border-radius:4px}a{color:var(--akzent);font-weight:bold}
-.info{margin:4px 0;opacity:.75;font-size:.9rem}
-.preis{display:flex;flex-direction:column;align-items:end}
-.preis strong{background:var(--rabatt);color:#171a2b;font-size:1.6rem;padding:2px 10px;border-radius:4px}
-@media(max-width:600px){article{grid-template-columns:1fr}img{max-width:240px}.preis{align-items:start}}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+article{position:relative;display:flex;flex-direction:column;background:var(--flaeche);border-radius:14px;overflow:hidden}
+article[hidden]{display:none}
+img{width:100%;aspect-ratio:460/215;object-fit:cover}
+article>div:not(.preis){padding:12px 14px;flex:1}
+a{color:var(--akzent);font-weight:bold}.info{margin:4px 0;opacity:.75;font-size:.9rem}
+article p:not(.info){display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.preis{display:flex;gap:10px;align-items:center;padding:0 14px 14px}
+.preis strong{background:var(--gold);color:#15132b;font-size:1.4rem;padding:2px 10px;border-radius:8px}
+.preis s{opacity:.6}
 </style>
-<h1>Lohnt sich heute</h1><p>Stand: STAND. Preise in US-Dollar.</p>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<h1><i></i>LootDrop</h1><p>Stand: STAND. Preise in US-Dollar.</p>
 <nav><input id="suche" type="search" placeholder="Titel oder Genre" aria-label="Suchen">KNOEPFE</nav>
 <main>KARTEN</main>
 <script>
