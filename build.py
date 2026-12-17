@@ -38,7 +38,8 @@ def angebote():
                 funde[d["title"]] = dict(
                     titel=d["title"], laden=s["storeName"], rabatt=rabatt, preis=preis,
                     vorher=f"{d['normalPrice']} $", bild=d["thumb"], appid=d["steamAppID"],
-                    link="https://www.cheapshark.com/redirect?dealID=" + d["dealID"])
+                    link="https://www.cheapshark.com/redirect?dealID=" + d["dealID"],
+                    steam=int(d["steamRatingPercent"]), meta=int(d["metacriticScore"]))
             if len(deals) < 60:
                 break
             time.sleep(1)
@@ -72,6 +73,8 @@ def details(spiele):
             d = a[g["appid"]]["data"]
             g["genre"] = ", ".join(x["description"] for x in d.get("genres", []))
             g["text"] = html.unescape(d.get("short_description", ""))
+            if d.get("price_overview"):
+                g["chf"] = d["price_overview"]["final_formatted"]
         except Exception as fehler:
             print("Keine Details:", g["titel"], fehler)
         time.sleep(1.6)
@@ -86,13 +89,18 @@ def bild(g):
 
 def karte(g):
     e = lambda k: html.escape(str(g.get(k) or ""))
-    return f"""<article data-laden="{e('laden')}">
-<img src="{bild(g)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{e('bild')}'">
+    bew = g.get("steam") or 0
+    plakette = f'<span class="bew">👍 {bew}%</span>' if bew else ""
+    preis = html.escape(g.get("chf") or g["preis"])
+    vorher = "" if g.get("chf") else e("vorher")
+    genres = e("genre")
+    return f"""<article data-laden="{e('laden')}" data-genre="{genres}" data-rabatt="{g['rabatt']:.0f}" data-bew="{bew}" data-titel="{e('titel')}">
+{plakette}<img src="{bild(g)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{e('bild')}'">
 <div><h2>{e('titel')}</h2>
-<p class="info">{e('laden')}<br>{e('genre')}</p>
+<p class="info">{e('laden')}<br>{genres}</p>
 <p>{e('text')}</p>
 <a href="{e('link')}" target="_blank" rel="noopener">Zum Angebot</a></div>
-<div class="preis"><strong>-{g['rabatt']:.0f}%</strong><span>{e('preis')}</span><s>{e('vorher')}</s></div>
+<div class="preis"><strong>-{g['rabatt']:.0f}%</strong><span>{preis}</span><s>{vorher}</s></div>
 </article>"""
 
 
@@ -109,7 +117,7 @@ h1 i{width:40px;height:34px;border-radius:6px;transform:rotate(-10deg);
 background:linear-gradient(#15132b 0 0) center/100% 5px no-repeat var(--gold)}
 h2{font-size:1.15rem;line-height:1.3;margin:0}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
-input,button{font:inherit;padding:8px 14px;border:2px solid var(--akzent);border-radius:99px;background:var(--flaeche);color:var(--text)}
+input,button,select{font:inherit;padding:8px 14px;border:2px solid var(--akzent);border-radius:99px;background:var(--flaeche);color:var(--text)}
 button[aria-pressed=true]{background:var(--akzent);color:var(--bg)}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 article{position:relative;display:flex;flex-direction:column;background:var(--flaeche);border-radius:14px;overflow:hidden}
@@ -121,18 +129,28 @@ article p:not(.info){display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient
 .preis{display:flex;gap:10px;align-items:center;padding:0 14px 14px}
 .preis strong{background:var(--gold);color:#15132b;font-size:1.4rem;padding:2px 10px;border-radius:8px}
 .preis s{opacity:.6}
+.bew{position:absolute;top:8px;right:8px;background:#15132bd0;color:#fff;padding:2px 10px;border-radius:99px;font-size:.85rem}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <h1><i></i>LootDrop</h1><p>Stand: STAND. Preise in US-Dollar.</p>
 <nav><input id="suche" type="search" placeholder="Titel oder Genre" aria-label="Suchen">KNOEPFE</nav>
+<nav><select id="sortierung" aria-label="Sortieren"><option value="rabatt">Höchster Rabatt</option><option value="bew">Beste Bewertung</option><option value="titel">A–Z</option></select>
+<select id="genre" aria-label="Genre"><option value="">Alle Genres</option>GENRES</select>
+<select id="mindest" aria-label="Mindestrabatt"><option value="0">Ab 50 %</option><option value="70">Ab 70 %</option><option value="90">Ab 90 %</option><option value="100">Nur gratis</option></select>
+<span id="anz"></span></nav>
 <main>KARTEN</main>
 <script>
 let laden="";
-const filtern=()=>{const q=suche.value.toLowerCase();document.querySelectorAll("article").forEach(a=>
-a.hidden=(laden&&a.dataset.laden!==laden)||!a.textContent.toLowerCase().includes(q))};
-suche.oninput=filtern;
+const karten=[...document.querySelectorAll("article")],liste=document.querySelector("main");
+const filtern=()=>{const q=suche.value.toLowerCase(),g=genre.value,m=+mindest.value;let n=0;
+karten.forEach(a=>{const ok=(!laden||a.dataset.laden===laden)&&(!g||a.dataset.genre.split(", ").includes(g))
+&&+a.dataset.rabatt>=m&&a.textContent.toLowerCase().includes(q);a.hidden=!ok;n+=ok});anz.textContent=n+" Spiele"};
+const sortieren=()=>{const s=sortierung.value;karten.sort((a,b)=>s==="titel"?a.dataset.titel.localeCompare(b.dataset.titel)
+:+b.dataset[s]-+a.dataset[s]).forEach(a=>liste.append(a))};
+suche.oninput=genre.onchange=mindest.onchange=filtern;sortierung.onchange=sortieren;
 document.querySelectorAll("button").forEach(b=>b.onclick=()=>{laden=b.value;
 document.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));filtern()});
+sortieren();filtern();
 </script></html>"""
 
 if __name__ == "__main__":
@@ -151,6 +169,7 @@ if __name__ == "__main__":
         for n in sorted({s["laden"] for s in spiele}))
     stand = datetime.datetime.now(datetime.timezone.utc).strftime("%d.%m.%Y, %H:%M UTC")
     seite = (SEITE.replace("STAND", stand).replace("KNOEPFE", knoepfe)
+             .replace("GENRES", "".join(f"<option>{html.escape(x)}</option>" for x in sorted({x for s in spiele for x in (s.get("genre") or "").split(", ") if x})))
              .replace("KARTEN", "\n".join(map(karte, spiele))))
     ziel = pathlib.Path("public")
     ziel.mkdir(exist_ok=True)
